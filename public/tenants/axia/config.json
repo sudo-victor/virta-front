@@ -1,0 +1,31 @@
+{
+  "tenantId": "axia",
+  "brand": {
+    "name": "Axia",
+    "logo": "/tenants/axia/logo.png",
+    "styles": {
+      "color": {
+        "accent": "#29ABE2",
+        "info": "#4083FF",
+        "success": "#268637",
+        "warning": "#E5C50D",
+        "alert": "#E20A0A",
+        "base": "#1F1F1F",
+        "secondary": "#585858",
+        "muted": "#A6A6A6",
+        "disabled": "#D0D0D0",
+        "outline": "#EBEBEB",
+        "gray-background": "#FAFAFA",
+        "inverted": "#FFFFFF"
+      },
+      "font": {
+        "title": "Funnel Sans, sans-serif",
+        "body": "Maven Pro, sans-serif"
+      }
+    }
+  },
+  "content": {
+    "heroTitle": "Cuide-se com quem entende de bem-estar 🌿",
+    "ctaText": "Assinar Agora"
+  }
+}
