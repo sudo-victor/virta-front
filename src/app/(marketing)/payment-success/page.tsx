@@ -3,10 +3,16 @@
 import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
 
+// Força renderização dinâmica para evitar problemas no build
+export const dynamic = 'force-dynamic'
+
 export default function Page() {
   const [logo, setLogo] = useState<string>('/tenants/virta/logo.png')
 
   useEffect(() => {
+    // Garantir que só executa no cliente
+    if (typeof window === 'undefined') return
+
     // Buscar o logo do tenant
     const tenant = process.env.NEXT_PUBLIC_TENANT || 'virta'
     fetch(`/tenants/${tenant}/config.json`)
