@@ -3,24 +3,26 @@
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Loader } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Fieldset } from '@/components/ui/fieldset'
 import { Input } from '@/components/ui/input'
 import { InputMask } from '@/components/ui/input-mask'
 import { Label } from '@/components/ui/label'
 import { useCheckout } from '@/contexts/checkout-context'
+import { createPatient } from '@/lib/api'
 import clsx from 'clsx'
 
 const paymentMethods = [
-  {
-    id: 'pix',
-    name: 'Pix',
-    description: 'Pagamento instantâneo via Pix',
-    image: '/assets/payment/pix.png',
-    requiresCard: false,
-  },
+  // {
+  //   id: 'pix',
+  //   name: 'Pix',
+  //   description: 'Pagamento instantâneo via Pix',
+  //   image: '/assets/payment/pix.png',
+  //   requiresCard: false,
+  // },
   {
     id: 'credit-card',
     name: 'Cartão de Crédito',
@@ -28,27 +30,27 @@ const paymentMethods = [
     image: '/assets/payment/credit-card.png',
     requiresCard: true,
   },
-  {
-    id: 'nubank',
-    name: 'Nubank',
-    description: 'Pagamento seguro via Nubank',
-    image: '/assets/payment/nubank.png',
-    requiresCard: true,
-  },
-  {
-    id: 'google-pay',
-    name: 'Google Pay',
-    description: 'Pagamento seguro via Google Pay',
-    image: '/assets/payment/google-pay.png',
-    requiresCard: false,
-  },
-  {
-    id: 'apple-pay',
-    name: 'Apple Pay',
-    description: 'Pagamento seguro via Apple Pay',
-    image: '/assets/payment/apple-pay.png',
-    requiresCard: false,
-  }
+  // {
+  //   id: 'nubank',
+  //   name: 'Nubank',
+  //   description: 'Pagamento seguro via Nubank',
+  //   image: '/assets/payment/nubank.png',
+  //   requiresCard: true,
+  // },
+  // {
+  //   id: 'google-pay',
+  //   name: 'Google Pay',
+  //   description: 'Pagamento seguro via Google Pay',
+  //   image: '/assets/payment/google-pay.png',
+  //   requiresCard: false,
+  // },
+  // {
+  //   id: 'apple-pay',
+  //   name: 'Apple Pay',
+  //   description: 'Pagamento seguro via Apple Pay',
+  //   image: '/assets/payment/apple-pay.png',
+  //   requiresCard: false,
+  // }
 ]
 
 const paymentCheckoutFormSchema = z.object({
@@ -117,7 +119,8 @@ type PaymentCheckoutFormData = z.infer<typeof paymentCheckoutFormSchema>
 
 export function PaymentCheckoutForm() {
   const router = useRouter()
-  const { setCurrentStep, setPaymentData, paymentData } = useCheckout()
+  const { setCurrentStep, setPaymentData, paymentData, personalData, addressData, dependentsData } = useCheckout()
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
@@ -134,23 +137,36 @@ export function PaymentCheckoutForm() {
   const selectedPaymentMethod = watch('paymentMethod')
   const selectedMethodData = paymentMethods.find(m => m.id === selectedPaymentMethod)
 
-  // Carregar dados salvos quando o formulário for montado
   useEffect(() => {
     if (paymentData) {
       reset(paymentData)
     }
   }, [paymentData, reset])
 
-  // Atualizar método de pagamento quando selecionado
   const handlePaymentMethodSelect = (methodId: string) => {
     setValue('paymentMethod', methodId, { shouldValidate: true })
   }
 
   async function onSubmit(data: PaymentCheckoutFormData) {
+    setSubmitError(null)
     setPaymentData(data)
-    // TODO: Aqui você pode implementar a finalização da compra
-    // Redireciona para a página de sucesso
-    router.push('/payment-success')
+
+    if (!personalData || !addressData) {
+      setSubmitError('Por favor, preencha todos os dados do formulário')
+      return
+    }
+
+    try {
+      await createPatient(
+        personalData,
+        addressData,
+        dependentsData,
+        data
+      )
+      router.push('/payment-success')
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Erro ao finalizar compra. Tente novamente.')
+    }
   }
 
   function handlePrevious() {
@@ -293,6 +309,12 @@ export function PaymentCheckoutForm() {
           </p>
         )}
 
+        {submitError && (
+          <p className="text-[11px] font-body text-alert">
+            {submitError}
+          </p>
+        )}
+
         <div className="w-full flex flex-col gap-2">
           <div className="w-full flex items-end gap-3">
             <Fieldset>
@@ -368,10 +390,11 @@ export function PaymentCheckoutForm() {
           </Button>
           <Button
             variant="primary"
-            className="w-fit"
+            className="w-fit flex items-center gap-2"
             type="submit"
             disabled={isSubmitting}
           >
+            {isSubmitting && <Loader className="animate-spin size-4" />}
             {isSubmitting ? 'Finalizando...' : 'Finalizar compra'}
           </Button>
         </div>
