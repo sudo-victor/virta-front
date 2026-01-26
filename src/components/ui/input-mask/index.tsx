@@ -3,7 +3,7 @@
 import { InputHTMLAttributes, useState, useCallback, forwardRef } from "react"
 import clsx from "clsx"
 
-type MaskType = 'cpf' | 'phone' | 'cep' | 'credit-card' | 'expiration-date' | 'cvv'
+type MaskType = 'cpf' | 'phone' | 'cep' | 'credit-card' | 'expiration-date' | 'cvv' | 'date'
 
 interface InputMaskProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> {
     mask?: MaskType
@@ -63,6 +63,13 @@ function applyCVVMask(value: string): string {
     return numbers.slice(0, 3)
 }
 
+function applyDateMask(value: string): string {
+    const numbers = value.replace(/\D/g, '')
+    if (numbers.length <= 2) return numbers
+    if (numbers.length <= 4) return `${numbers.slice(0, 2)}/${numbers.slice(2)}`
+    return `${numbers.slice(0, 2)}/${numbers.slice(2, 4)}/${numbers.slice(4, 8)}`
+}
+
 function getMaxLength(mask?: MaskType): number | undefined {
     if (!mask) return undefined
     if (mask === 'cpf') return 14 // 000.000.000-00
@@ -71,6 +78,7 @@ function getMaxLength(mask?: MaskType): number | undefined {
     if (mask === 'credit-card') return 19 // 0000 0000 0000 0000
     if (mask === 'expiration-date') return 5 // mm/aa
     if (mask === 'cvv') return 3 // 000
+    if (mask === 'date') return 10 // DD/MM/YYYY
     return undefined
 }
 
@@ -102,6 +110,8 @@ export const InputMask = forwardRef<HTMLInputElement, InputMaskProps>(
                 maskedValue = applyExpirationDateMask(inputValue)
             } else if (mask === 'cvv') {
                 maskedValue = applyCVVMask(inputValue)
+            } else if (mask === 'date') {
+                maskedValue = applyDateMask(inputValue)
             }
 
             // Previne valores maiores que o máximo permitido

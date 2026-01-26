@@ -21,6 +21,7 @@ export interface PersonalFormData {
   firstName: string
   lastName: string
   cpf: string
+  birthDate: string
   email: string
   phone: string
 }
@@ -40,6 +41,7 @@ export interface DependentFormData {
   firstName: string
   lastName: string
   cpf: string
+  birthDate: string
   email: string
   phone: string
 }

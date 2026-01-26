@@ -121,6 +121,8 @@ export function PaymentCheckoutForm() {
   const router = useRouter()
   const { setCurrentStep, setPaymentData, paymentData, personalData, addressData, dependentsData } = useCheckout()
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [hasSubmitted, setHasSubmitted] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
   const {
     register,
     handleSubmit,
@@ -148,24 +150,57 @@ export function PaymentCheckoutForm() {
   }
 
   async function onSubmit(data: PaymentCheckoutFormData) {
+    // Prevenir múltiplos submits (idempotência no frontend)
+    if (hasSubmitted || isLoading) {
+      return
+    }
+
     setSubmitError(null)
+    setHasSubmitted(true)
+    setIsLoading(true)
     setPaymentData(data)
 
     if (!personalData || !addressData) {
       setSubmitError('Por favor, preencha todos os dados do formulário')
+      setHasSubmitted(false) // Resetar flag em caso de erro de validação
+      setIsLoading(false)
       return
     }
 
     try {
-      await createPatient(
+      const result = await createPatient(
         personalData,
         addressData,
         dependentsData,
         data
       )
-      router.push('/payment-success')
+      // Em caso de sucesso, não resetar flag pois vai redirecionar
+      router.push(`/payment-success?paymentId=${result.paymentId}`)
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Erro ao finalizar compra. Tente novamente.')
+      let errorMessage = 'Erro ao finalizar compra. Tente novamente.'
+      
+      if (error instanceof Error) {
+        const errorMsg = error.message.toLowerCase()
+        
+        // Mensagens específicas baseadas no tipo de erro
+        if (errorMsg.includes('conexão') || errorMsg.includes('network') || errorMsg.includes('timeout')) {
+          errorMessage = 'Erro de conexão. Verifique sua internet e tente novamente.'
+        } else if (errorMsg.includes('já cadastrado') || errorMsg.includes('já existe')) {
+          errorMessage = 'Paciente já cadastrado. Redirecionando...'
+          // Se for erro de duplicata mas backend for idempotente, pode redirecionar
+          // Mas como já capturamos o erro, vamos mostrar mensagem amigável
+        } else if (errorMsg.includes('cpf') || errorMsg.includes('documento')) {
+          errorMessage = 'Erro nos dados do documento. Verifique e tente novamente.'
+        } else if (errorMsg.includes('cartão') || errorMsg.includes('card')) {
+          errorMessage = 'Erro nos dados do cartão. Verifique e tente novamente.'
+        } else {
+          errorMessage = error.message
+        }
+      }
+      
+      setSubmitError(errorMessage)
+      setHasSubmitted(false) // Resetar flag em caso de erro para permitir retry
+      setIsLoading(false)
     }
   }
 
@@ -392,10 +427,10 @@ export function PaymentCheckoutForm() {
             variant="primary"
             className="w-fit flex items-center gap-2"
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isLoading || hasSubmitted}
           >
-            {isSubmitting && <Loader className="animate-spin size-4" />}
-            {isSubmitting ? 'Finalizando...' : 'Finalizar compra'}
+            {(isSubmitting || isLoading) && <Loader className="animate-spin size-4" />}
+            {(isSubmitting || isLoading) ? 'Finalizando...' : 'Finalizar compra'}
           </Button>
         </div>
       </form>

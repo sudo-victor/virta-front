@@ -23,6 +23,18 @@ const dependentsCheckoutFormSchema = z.object({
       if (numbers.length !== 11) return false
       return /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(value)
     }, 'CPF deve estar no formato 000.000.000-00'),
+  birthDate: z.string()
+    .min(1, 'Data de nascimento é obrigatória')
+    .refine((value) => {
+      // Valida formato DD/MM/YYYY
+      const dateRegex = /^\d{2}\/\d{2}\/\d{4}$/
+      if (!dateRegex.test(value)) return false
+      
+      // Valida se a data é válida
+      const [day, month, year] = value.split('/').map(Number)
+      const date = new Date(year, month - 1, day)
+      return date.getDate() === day && date.getMonth() === month - 1 && date.getFullYear() === year
+    }, 'Data de nascimento inválida. Use o formato DD/MM/YYYY'),
   email: z.string().email('E-mail inválido'),
   phone: z.string()
     .min(1, 'Telefone é obrigatório')
@@ -92,6 +104,7 @@ export function DependentsCheckoutForm() {
         firstName: dependent.firstName,
         lastName: dependent.lastName,
         cpf: dependent.cpf,
+        birthDate: dependent.birthDate,
         email: dependent.email,
         phone: dependent.phone,
       })
@@ -236,6 +249,23 @@ export function DependentsCheckoutForm() {
                   value={field.value || ''}
                   onChange={(value) => field.onChange(value)}
                   className={errors.cpf ? 'border-alert' : ''}
+                />
+              )}
+            />
+          </Fieldset>
+
+          <Fieldset error={errors.birthDate?.message}>
+            <Label>Data de Nascimento</Label>
+            <Controller
+              name="birthDate"
+              control={control}
+              render={({ field }) => (
+                <InputMask
+                  mask="date"
+                  placeholder="DD/MM/YYYY"
+                  value={field.value || ''}
+                  onChange={(value) => field.onChange(value)}
+                  className={errors.birthDate ? 'border-alert' : ''}
                 />
               )}
             />

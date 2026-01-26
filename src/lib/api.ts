@@ -31,6 +31,16 @@ function formatDate(date: Date): string {
   return date.toISOString()
 }
 
+function convertDateToISO(dateString: string): string {
+  // Converte DD/MM/YYYY para yyyy-MM-dd
+  if (dateString.includes('/')) {
+    const [day, month, year] = dateString.split('/')
+    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  }
+  // Se já estiver no formato yyyy-MM-dd, retorna como está
+  return dateString
+}
+
 function getDueDate(): string {
   const date = new Date()
   date.setDate(date.getDate() + 3)
@@ -74,6 +84,7 @@ function mapCheckoutDataToBackend(
       firstName: personalData.firstName,
       lastName: personalData.lastName,
       document: personalData.cpf.replace(/\D/g, ''),
+      birthDate: convertDateToISO(personalData.birthDate),
       email: personalData.email,
       phone: personalData.phone.replace(/\D/g, ''),
       zipCode: addressData.zipcode.replace(/\D/g, ''),
@@ -89,6 +100,7 @@ function mapCheckoutDataToBackend(
           firstName: dep.firstName,
           lastName: dep.lastName,
           document: dep.cpf.replace(/\D/g, ''),
+          birthDate: convertDateToISO(dep.birthDate),
           email: dep.email,
           phone: dep.phone.replace(/\D/g, ''),
         }))
@@ -110,12 +122,25 @@ function mapCheckoutDataToBackend(
   }
 }
 
+export type PaymentStatusResponse = {
+  status: 'PENDING' | 'ACTIVE' | 'OVERDUE' | 'CANCELED'
+  isActive: boolean
+  patientId: string
+}
+
+export type CreatePatientResponse = {
+  paymentId: string
+  asaasSubscriptionId: string
+  status: 'PENDING' | 'ACTIVE' | 'OVERDUE' | 'CANCELED'
+  patientId: string
+}
+
 export async function createPatient(
   personalData: PersonalFormData,
   addressData: AddressFormData,
   dependentsData: DependentFormData[],
   paymentData: PaymentFormData
-): Promise<void> {
+): Promise<CreatePatientResponse> {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333'
   const tenantId = process.env.NEXT_PUBLIC_TENANT_ID || 'virta'
 
@@ -137,6 +162,45 @@ export async function createPatient(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({ error: 'Erro ao processar requisição' }))
+    
+    // Tratar erro 409 (CONFLICT) - pode ser idempotência
+    if (response.status === 409) {
+      // Se backend retornar dados mesmo com 409 (idempotência), usar
+      if (errorData.paymentId && errorData.patientId) {
+        return errorData as CreatePatientResponse
+      }
+      throw new Error('Paciente já cadastrado. Verificando status...')
+    }
+    
+    // Tratar erros de rede/timeout
+    if (response.status === 0 || response.status >= 500) {
+      throw new Error('Erro de conexão. Por favor, tente novamente.')
+    }
+    
     throw new Error(errorData.error || `Erro ${response.status}: ${response.statusText}`)
   }
+
+  const data = await response.json()
+  return data as CreatePatientResponse
+}
+
+export async function checkPaymentStatus(paymentId: string): Promise<PaymentStatusResponse> {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3333'
+  const tenantId = process.env.NEXT_PUBLIC_TENANT_ID || 'virta'
+
+  const response = await fetch(`${apiUrl}/v1/payments/${paymentId}/status`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-tenant-id': tenantId,
+    },
+  })
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ error: 'Erro ao verificar status do pagamento' }))
+    throw new Error(errorData.error || `Erro ${response.status}: ${response.statusText}`)
+  }
+
+  const data = await response.json()
+  return data as PaymentStatusResponse
 }
